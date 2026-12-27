@@ -5,6 +5,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "test": "node tests/app.test.js"
+    "check": "node --check app.js && node --check tests/browser.cjs",
+    "test": "node tests/app.test.js && node tests/browser.cjs"
   }
 }

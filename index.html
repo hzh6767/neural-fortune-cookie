@@ -20,7 +20,7 @@
     </header>
 
     <section class="workspace" aria-label="Fortune cookie generator">
-      <form id="fortune-form" class="panel controls">
+      <form autocomplete="off" id="fortune-form" class="panel controls">
         <div class="panel-heading"><span>01</span><h2>Feed the oracle</h2></div>
         <label for="name">Your name <small>optional</small></label>
         <input id="name" name="name" type="text" maxlength="32" placeholder="e.g. Morgan">
@@ -34,6 +34,7 @@
         <label for="question">Ask a question <small>or leave blank</small></label>
         <textarea id="question" name="question" rows="4" maxlength="180" placeholder="Should I start a sourdough hobby?"></textarea>
         <button class="primary" type="submit"><span aria-hidden="true">&#9733;</span> Crack the cookie</button>
+        <button id="clear-all" type="button" class="text-button">Reset form and results</button>
         <p class="tiny-note">No servers. No tracking. Just locally generated nonsense.</p>
       </form>
 
@@ -44,14 +45,14 @@
           <p id="fortune-kicker" class="kicker">Awaiting a question...</p>
           <blockquote id="fortune-text">The cookie is still deciding whether you can handle the truth.</blockquote>
         </div>
-        <div class="answer-meta"><span id="fortune-tag">UNCRACKED</span><button id="copy-button" class="text-button" type="button" disabled>Copy fortune</button></div>
+        <div class="answer-meta"><span id="fortune-tag">UNCRACKED</span><button id="copy-button" aria-live="polite" class="text-button" type="button" disabled>Copy fortune</button></div>
         <div class="meter" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
       </section>
     </section>
 
     <section class="history-wrap" aria-label="Fortune history">
-      <div class="history-heading"><h2>Recent prophecies</h2><button id="clear-history" class="text-button" type="button" disabled>Clear history</button></div>
-      <p class="tiny-note">Select a prophecy to read or copy it again.</p>
+      <div class="history-heading"><h2>Recent prophecies</h2><button id="clear-history" class="text-button" type="button" disabled>Clear results</button></div>
+      <p class="tiny-note">Select a prophecy to read or copy it again. Clearing results keeps the form draft.</p>
       <ol id="history" class="history"><li class="empty-history">Your future will appear here.</li></ol>
     </section>
     <footer>Built for curious humans. The neural network is five arrays in a trench coat.</footer>

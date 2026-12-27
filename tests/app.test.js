@@ -94,10 +94,43 @@ test('addToHistory does not mutate the list it is given', () => {
 });
 
 test('history entries are built with a machine-readable ISO timestamp source', () => {
-  const now = new Date(2026, 0, 2, 14, 32);
+  const now = new Date(Date.UTC(2026, 0, 2, 14, 32));
   const iso = now.toISOString();
   assert.ok(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso), `ISO format check failed: ${iso}`);
   assert.strictEqual(iso.slice(0, 10), '2026-01-02');
+});
+
+test('switching moods never flushes the other prediction decks', () => {
+  const draw = app.createDraw();
+  const moods = Object.keys(app.fortunes);
+  const recent = new Map(moods.map(key => [key, []]));
+  for (let batch = 0; batch < 25; batch++) {
+    const sets = new Map(moods.map(key => [key, new Set()]));
+    for (let round = 0; round < 20; round++) {
+      for (const mood of moods) {
+        const { base, addOn } = draw(mood);
+        assert.ok(app.fortunes[mood].includes(base));
+        assert.ok(app.addOns.includes(addOn));
+        const last = recent.get(mood);
+        assert.ok(!last.includes(base), 'repeated base in a four-draw window');
+        recent.set(mood, [base, ...last].slice(0, 3));
+        sets.get(mood).add(base + addOn);
+      }
+    }
+    for (const set of sets.values()) assert.strictEqual(set.size, 20);
+  }
+});
+
+test('the four most recent draws count only within the chosen mood', () => {
+  const [a, b, c, d] = app.fortunes.brave;
+  const other = app.fortunes.sleepy.map(base => ({base}));
+  const mixed = [...other, {base:a}, {base:b}, {base:c}];
+  assert.strictEqual(app.nextBase('brave', mixed), d);
+  assert.strictEqual(mixed.length, 7);
+  const draw = app.createDraw();
+  for (const mood of [null, '', ['brave'], 'constructor', '__proto__', 'unknown']) {
+    assert.strictEqual(draw(mood), null);
+  }
 });
 
 console.log(`\n${passed} passing`);

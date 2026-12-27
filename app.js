@@ -36,9 +36,28 @@ const MAX_HISTORY = 4;
 function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 // Keep one full cycle fresh, even if the same mood is used repeatedly.
 function nextBase(mood, history) {
+  if (typeof mood !== 'string' || !Object.prototype.hasOwnProperty.call(fortunes, mood)) return null;
   const bank = fortunes[mood];
-  const recent = new Set(history.slice(0, bank.length - 1).map(item => item.base));
+  const recent = new Set(history.map(item => item.base).filter(base => bank.includes(base)).slice(0, bank.length - 1));
   return pick(bank.filter(base => !recent.has(base)));
+}
+
+// The visible list holds just four items across all moods. Draw state only
+// uses built-in phrases, so alternating moods cannot evict another deck.
+function createDraw() {
+  const recent = new Map();
+  const endings = new Map();
+  return function draw(mood) {
+    const past = recent.get(mood) || [];
+    const base = nextBase(mood, past);
+    if (!base) return null;
+    recent.set(mood, [{ base }, ...past].slice(0, fortunes[mood].length - 1));
+    let remaining = endings.get(base);
+    if (!remaining || !remaining.length) remaining = addOns.slice();
+    const addOn = pick(remaining);
+    endings.set(base, remaining.filter(value => value !== addOn));
+    return { base, addOn };
+  };
 }
 
 function formatFortune(name, base, addOn) { return `${name ? `${name}, ` : ''}${base}${addOn}`; }
@@ -59,8 +78,12 @@ if (typeof document !== 'undefined') {
   const history = document.querySelector('#history');
   const clearHistory = document.querySelector('#clear-history');
   const meterBars = [...document.querySelectorAll('.meter span')];
+  const clearAll = document.querySelector('#clear-all');
+  const initial = { text: text.textContent, kicker: kicker.textContent, tag: tag.textContent };
+  let draw = createDraw();
   let currentFortune = '';
   let historyItems = [];
+  let currentItem = null;
   let copyLabelTimer;
   let copyRequest = 0;
 
@@ -80,8 +103,11 @@ if (typeof document !== 'undefined') {
       const fortune = document.createElement('button');
       fortune.type = 'button';
       fortune.className = 'recall';
+      if (item === currentItem) fortune.setAttribute('aria-current', 'true');
       fortune.addEventListener('click', () => {
         displayFortune(item);
+        for (const row of history.querySelectorAll('.recall')) row.removeAttribute('aria-current');
+        fortune.setAttribute('aria-current', 'true');
         copyButton.focus();
       });
       const mood = document.createElement('span');
@@ -110,22 +136,29 @@ if (typeof document !== 'undefined') {
     copyLabelTimer = setTimeout(() => { copyButton.textContent = 'Copy fortune'; }, delay);
   }
 
+  function resetCopy() {
+    copyRequest++;
+    clearTimeout(copyLabelTimer);
+    copyButton.textContent = 'Copy fortune';
+    copyButton.disabled = !currentFortune;
+  }
+
   function displayFortune(item) {
+    currentItem = item;
     currentFortune = item.fortune;
     text.textContent = currentFortune;
     kicker.textContent = formatKicker(item.question);
     tag.textContent = `${item.mood} / CRACKED`;
-    copyRequest++;
-    clearTimeout(copyLabelTimer);
-    copyButton.textContent = 'Copy fortune';
-    copyButton.disabled = false;
+    resetCopy();
     meterBars.forEach((bar, index) => bar.classList.toggle('active', index < item.bars));
   }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const mood = moodInput.value;
-    const base = nextBase(mood, historyItems);
+    const result = draw(mood);
+    if (!result) return;
+    const { base, addOn } = result;
     const now = new Date();
     const item = {
       time: formatTime(now),
@@ -134,7 +167,7 @@ if (typeof document !== 'undefined') {
       question: questionInput.value.trim(),
       bars: activeBarCount(),
       base,
-      fortune: formatFortune(nameInput.value.trim(), base, pick(addOns))
+      fortune: formatFortune(nameInput.value.trim(), base, addOn)
     };
     displayFortune(item);
     historyItems = addToHistory(historyItems, item);
@@ -156,13 +189,26 @@ if (typeof document !== 'undefined') {
     }
   });
 
-  clearHistory.addEventListener('click', () => {
+  function clearResults() {
+    currentFortune = '';
+    currentItem = null;
     historyItems = [];
+    draw = createDraw();
+    resetCopy();
+    text.textContent = initial.text;
+    kicker.textContent = initial.kicker;
+    tag.textContent = initial.tag;
+    meterBars.forEach(bar => bar.classList.remove('active'));
     renderHistory();
     nameInput.focus();
+  }
+  clearHistory.addEventListener('click', clearResults);
+  clearAll.addEventListener('click', () => {
+    form.reset();
+    clearResults();
   });
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { fortunes, addOns, MAX_HISTORY, pick, nextBase, formatFortune, formatKicker, formatTime, activeBarCount, addToHistory };
+  module.exports = { fortunes, addOns, MAX_HISTORY, pick, nextBase, createDraw, formatFortune, formatKicker, formatTime, activeBarCount, addToHistory };
 }
