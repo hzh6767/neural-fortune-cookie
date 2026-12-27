@@ -9,7 +9,8 @@ Open `index.html` in any modern browser. No build step, server, network connecti
 ## Features
 
 - Responsive form with name, mood, and optional question
-- Locally generated fortunes and a four-item in-session history
+- Four recent fortunes kept in memory. Select one to recall its question, mood and meter without replacing the draft in the form.
+- Repeated draws in the same mood use all four predictions before repeating one.
 - Copy-to-clipboard action when supported by the browser
 - Keyboard-friendly controls and live result announcements
 

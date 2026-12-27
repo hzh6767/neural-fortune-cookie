@@ -34,6 +34,13 @@ const addOns = [
 const MAX_HISTORY = 4;
 
 function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+// Keep one full cycle fresh, even if the same mood is used repeatedly.
+function nextBase(mood, history) {
+  const bank = fortunes[mood];
+  const recent = new Set(history.slice(0, bank.length - 1).map(item => item.base));
+  return pick(bank.filter(base => !recent.has(base)));
+}
+
 function formatFortune(name, base, addOn) { return `${name ? `${name}, ` : ''}${base}${addOn}`; }
 function formatKicker(question) { return question ? `Regarding: “${question}”` : 'A general-purpose cosmic nudge'; }
 function formatTime(date) { return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -59,6 +66,7 @@ if (typeof document !== 'undefined') {
 
   function renderHistory() {
     history.replaceChildren();
+    clearHistory.disabled = historyItems.length === 0;
     if (historyItems.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'empty-history';
@@ -69,7 +77,13 @@ if (typeof document !== 'undefined') {
     historyItems.forEach((item) => {
       const entry = document.createElement('li');
       const time = document.createElement('time');
-      const fortune = document.createElement('span');
+      const fortune = document.createElement('button');
+      fortune.type = 'button';
+      fortune.className = 'recall';
+      fortune.addEventListener('click', () => {
+        displayFortune(item);
+        copyButton.focus();
+      });
       const mood = document.createElement('span');
       time.dateTime = item.iso;
       time.textContent = item.time;
@@ -96,23 +110,34 @@ if (typeof document !== 'undefined') {
     copyLabelTimer = setTimeout(() => { copyButton.textContent = 'Copy fortune'; }, delay);
   }
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const name = nameInput.value.trim();
-    const mood = moodInput.value;
-    const question = questionInput.value.trim();
-    currentFortune = formatFortune(name, pick(fortunes[mood]), pick(addOns));
+  function displayFortune(item) {
+    currentFortune = item.fortune;
     text.textContent = currentFortune;
-    kicker.textContent = formatKicker(question);
-    tag.textContent = `${mood.toUpperCase()} / CRACKED`;
+    kicker.textContent = formatKicker(item.question);
+    tag.textContent = `${item.mood} / CRACKED`;
     copyRequest++;
     clearTimeout(copyLabelTimer);
     copyButton.textContent = 'Copy fortune';
     copyButton.disabled = false;
-    const activeBars = activeBarCount();
-    meterBars.forEach((bar, index) => bar.classList.toggle('active', index < activeBars));
+    meterBars.forEach((bar, index) => bar.classList.toggle('active', index < item.bars));
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const mood = moodInput.value;
+    const base = nextBase(mood, historyItems);
     const now = new Date();
-    historyItems = addToHistory(historyItems, { time: formatTime(now), iso: now.toISOString(), fortune: currentFortune, mood: mood.toUpperCase() });
+    const item = {
+      time: formatTime(now),
+      iso: now.toISOString(),
+      mood: mood.toUpperCase(),
+      question: questionInput.value.trim(),
+      bars: activeBarCount(),
+      base,
+      fortune: formatFortune(nameInput.value.trim(), base, pick(addOns))
+    };
+    displayFortune(item);
+    historyItems = addToHistory(historyItems, item);
     renderHistory();
   });
 
@@ -131,9 +156,13 @@ if (typeof document !== 'undefined') {
     }
   });
 
-  clearHistory.addEventListener('click', () => { historyItems = []; renderHistory(); });
+  clearHistory.addEventListener('click', () => {
+    historyItems = [];
+    renderHistory();
+    nameInput.focus();
+  });
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { fortunes, addOns, MAX_HISTORY, pick, formatFortune, formatKicker, formatTime, activeBarCount, addToHistory };
+  module.exports = { fortunes, addOns, MAX_HISTORY, pick, nextBase, formatFortune, formatKicker, formatTime, activeBarCount, addToHistory };
 }

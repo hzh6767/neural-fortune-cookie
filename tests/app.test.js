@@ -35,6 +35,18 @@ test('pick handles a single-element list', () => {
   assert.strictEqual(app.pick(['only']), 'only');
 });
 
+test('repeated draws cycle through the bank before any prediction is reused', () => {
+  for (const [mood, bank] of Object.entries(app.fortunes)) {
+    let history = [];
+    for (let i = 0; i < bank.length * 3; i++) {
+      const base = app.nextBase(mood, history);
+      assert.ok(bank.includes(base));
+      history = app.addToHistory(history, { base });
+      assert.strictEqual(new Set(history.map(entry => entry.base)).size, history.length);
+    }
+  }
+});
+
 test('formatFortune prefixes the name only when one is given', () => {
   assert.strictEqual(app.formatFortune('Morgan', 'A base.', ' An add-on.'), 'Morgan, A base. An add-on.');
   assert.strictEqual(app.formatFortune('', 'A base.', ' An add-on.'), 'A base. An add-on.');
